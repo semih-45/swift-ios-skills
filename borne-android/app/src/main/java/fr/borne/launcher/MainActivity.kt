@@ -62,6 +62,7 @@ class MainActivity : Activity() {
     private var builtHeight = 0
     private var builtNight = false
     private var onDictated: ((String) -> Unit)? = null
+    private var asked: Access? = null
     private val main = Handler(Looper.getMainLooper())
 
     /** Largeur offerte aux écrans, une fois la borne posée. */
@@ -72,6 +73,7 @@ class MainActivity : Activity() {
         super.onCreate(state)
         current = state?.getString("page")?.let { name -> PageId.entries.firstOrNull { it.name == name } }
             ?: if (Prefs.setupSeen) PageId.HOME else PageId.SETUP
+        asked = state?.getString("asked")?.let(Access::valueOf)
         if (Build.VERSION.SDK_INT >= 28) {
             window.attributes = window.attributes.apply {
                 layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
@@ -91,6 +93,7 @@ class MainActivity : Activity() {
 
     override fun onSaveInstanceState(out: Bundle) {
         out.putString("page", current.name)
+        out.putString("asked", asked?.name)
         super.onSaveInstanceState(out)
     }
 
@@ -130,6 +133,7 @@ class MainActivity : Activity() {
             root.put(dock, thick, MATCH, if (right) Gravity.RIGHT else Gravity.LEFT, left = gap, top = gap, right = gap)
         }
         go(current, true)
+        checkAccess()
     }
 
     /** Reconstruit tout après un changement de couleurs. */
@@ -309,23 +313,41 @@ class MainActivity : Activity() {
         if (code == ASK_MUSIC && granted) Library.refresh()
         // Après deux refus, Android n'affiche plus rien : seule la fiche de l'appli permet de revenir dessus.
         if (!granted && names.isNotEmpty() && Build.VERSION.SDK_INT >= 23 && !shouldShowRequestPermissionRationale(names[0])) {
-            Apps.start(this, Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", packageName, null)))
+            openDetails()
         }
         (page as? SetupPage)?.fill()
     }
 
-    fun askMediaAccess() {
-        if (!Apps.start(this, Intent("android.settings.ACTION_NOTIFICATION_LISTENER_SETTINGS"))) {
-            toast("Cette tablette ne propose pas ce réglage")
-        }
-    }
+    private val own get() = Uri.fromParts("package", packageName, null)
+    private fun openDetails() = Apps.start(this, Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, own))
+
+    /** Les accès qui se donnent dans les réglages d'Android, et la version qui les bloque aux applis venues d'une clé USB. */
+    private enum class Access(val lockedSince: Int) { MEDIA(33), OVERLAY(35) }
+
+    fun askMediaAccess() = ask(Access.MEDIA, Intent("android.settings.ACTION_NOTIFICATION_LISTENER_SETTINGS"))
 
     /** Le droit de poser la petite borne par-dessus les autres applis. */
     fun askOverlay() {
         if (Build.VERSION.SDK_INT < 23) return
-        val mine = Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.fromParts("package", packageName, null))
-        if (!Apps.start(this, mine) && !Apps.start(this, Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION))) {
-            toast("Cette tablette ne propose pas ce réglage")
+        ask(Access.OVERLAY, Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, own), Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION))
+    }
+
+    private fun ask(access: Access, vararg doors: Intent) {
+        if (doors.any { Apps.start(this, it) }) asked = access else toast("Cette tablette ne propose pas ce réglage")
+    }
+
+    /** Revenu sans l'accès demandé ? Android l'a sans doute bloqué, et sa fenêtre ne dit pas comment l'ouvrir. */
+    private fun checkAccess() {
+        val access = asked ?: return
+        if (!visible || builtWidth == 0) return
+        asked = null
+        val granted = if (access == Access.MEDIA) MediaHub.granted else MiniBorne.allowed(this)
+        if (granted || Build.VERSION.SDK_INT < access.lockedSince) return
+        sheet("Interrupteur grisé ?") {
+            note("Android bloque ce réglage aux applis venues d'une clé USB. À vous de l'ouvrir, une fois pour toutes.")
+            note("Dans les infos de Borne, touchez les trois points en haut à droite, puis « Autoriser les paramètres restreints ». Revenez ici et recommencez.")
+            note("Pas de points ? Touchez d'abord l'interrupteur grisé, puis OK.")
+            option("Infos de Borne", icon = R.drawable.ic_info) { openDetails() }
         }
     }
 
@@ -404,6 +426,7 @@ class MainActivity : Activity() {
         RoadService.escort(this, false)
         MediaHub.refresh()
         if (builtWidth != 0 && !followSun()) page?.onShow()
+        checkAccess()
         main.removeCallbacks(tick)
         main.post(tick)
     }

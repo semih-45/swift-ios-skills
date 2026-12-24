@@ -160,8 +160,11 @@ class ScreensTest {
         shot("16-reglages-waze", 4)
         host.go(PageId.SETUP)
         shot("17-mise-en-route-waze", 4)
+        host.askMediaAccess()
+        control.pause().stop().restart().start().resume()
+        shot("18-acces-bloque", 4)
         host.go(PageId.MAP)
-        shot("18-petite-borne", 20) { at(1500.0, 9.0) }
+        shot("19-petite-borne", 20) { at(1500.0, 9.0) }
     }
 
     private fun scroll(view: View) {

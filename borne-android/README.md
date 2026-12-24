@@ -4,6 +4,12 @@
 
 Android 5.0 ou plus récent. Sans services Google. Sans publicité ni compte ; rien n'est envoyé ailleurs qu'aux services de carte ci-dessous.
 
+## Installer
+
+Copier l'APK sur la clé USB, l'ouvrir depuis le gestionnaire de fichiers de la tablette, accepter l'installation, puis suivre « Mise en route ».
+
+Android 13 et les suivants grisent des interrupteurs aux applis venues d'un fichier ([paramètres restreints](https://support.google.com/android/answer/12623953?hl=fr)) : l'accès aux autres applis musicales, et depuis Android 15 celui de la petite borne. Une fois l'interrupteur grisé touché, « Autoriser les paramètres restreints » apparaît sous les trois points des infos de Borne. L'appli l'explique au moment voulu.
+
 ## Avec Waze
 
 Dès que Waze est installée sur la tablette, elle guide à la place de Borne : le bouton Carte l'ouvre, la maison, le travail et les adresses cherchées lui sont envoyées par ses [liens officiels](https://developers.google.com/waze/deeplinks). Waze n'est pas fournie avec Borne et s'affiche dans sa propre fenêtre ; elle demande Android 10 et une connexion.

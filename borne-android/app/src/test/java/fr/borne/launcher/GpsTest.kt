@@ -6,15 +6,18 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.location.LocationManager
+import android.os.Bundle
 import android.os.Looper
 import android.os.PowerManager
 import android.os.SystemClock
+import android.provider.Settings
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import android.view.WindowManager
 import android.widget.TextView
 import fr.borne.launcher.music.MediaHub
+import fr.borne.launcher.music.NotificationAccess
 import fr.borne.launcher.nav.Nav
 import fr.borne.launcher.nav.RoadService
 import fr.borne.launcher.sys.AppEntry
@@ -188,6 +191,43 @@ class GpsTest {
         assertTrue(home.hasCategory(Intent.CATEGORY_HOME))
     }
 
+    @Test fun unAccesBloqueParAndroidSExplique() {
+        open(Fixtures.waze)
+        host.askMediaAccess()
+        assertEquals("android.settings.ACTION_NOTIFICATION_LISTENER_SETTINGS", sent()!!.action)
+        assertNull("Rien tant qu'on n'est pas revenu", find(blocked))
+        leaveAndReturn()
+        assertNotNull(find(blocked))
+        press("Infos de Borne")
+        val details = sent()!!
+        assertEquals(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, details.action)
+        assertEquals("package:${app.packageName}", details.dataString)
+        leaveAndReturn()
+        assertNull("Une seule fois par demande", find(blocked))
+
+        // Android a pu fermer Borne pendant ce temps : l'explication attend quand même.
+        host.askMediaAccess()
+        val kept = Bundle()
+        control.pause().stop().saveInstanceState(kept).destroy()
+        control = Robolectric.buildActivity(MainActivity::class.java).setup(kept)
+        rest(300)
+        assertNotNull(find(blocked))
+    }
+
+    @Test fun unAccesAccordeNeDemandeAucuneExplication() {
+        open(Fixtures.waze)
+        host.askMediaAccess()
+        Settings.Secure.putString(app.contentResolver, "enabled_notification_listeners", ComponentName(app, NotificationAccess::class.java).flattenToString())
+        leaveAndReturn()
+        assertNull(find(blocked))
+        // La petite borne n'est bloquée qu'à partir d'Android 15 : ici, l'accès est simplement resté fermé.
+        ShadowSettings.setCanDrawOverlays(false)
+        host.askOverlay()
+        assertEquals(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, sent()!!.action)
+        leaveAndReturn()
+        assertNull(find(blocked))
+    }
+
     @Test fun uneSeuleBorneALaFois() {
         open()
         val second = Robolectric.buildActivity(MainActivity::class.java).setup()
@@ -221,10 +261,17 @@ class GpsTest {
 
     // ---- Outils ----------------------------------------------------------------------------
 
+    private val blocked = "Interrupteur grisé\u00A0?"
+
+    private fun leaveAndReturn() {
+        control.pause().stop().restart().start().resume()
+        rest(200)
+    }
+
     private fun mini() = MiniBorne::class.java.getDeclaredField("up").apply { isAccessible = true }.get(null) as View?
 
     /** La dernière appli demandée à Android depuis la fois précédente. */
-    private fun sent(): Intent? = generateSequence { shadowOf(app).nextStartedActivity }.lastOrNull()
+    private fun sent(): Intent? = generateSequence { shadowOf(app).nextStartedActivity }.toList().firstOrNull()
 
     private fun find(name: String, under: View = host.window.decorView): View? = when {
         under.contentDescription == name || (under as? TextView)?.text?.toString() == name -> under
