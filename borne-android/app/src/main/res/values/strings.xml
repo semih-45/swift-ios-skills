@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Borne</string>
+    <string name="on">Activé</string>
+    <string name="off">Désactivé</string>
+    <string name="channel_guidance">Guidage</string>
+    <string name="channel_music">Musique</string>
+    <string name="guiding">Guidage en cours</string>
+    <string name="stop">Arrêter</string>
+    <string name="previous">Précédent</string>
+    <string name="pause">Pause</string>
+    <string name="next">Suivant</string>
+</resources>

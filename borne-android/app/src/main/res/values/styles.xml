@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="asphalt">#0E1011</color>
+    <color name="sign_blue">#00558C</color>
+
+    <style name="Borne" parent="@android:style/Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@color/asphalt</item>
+        <item name="android:statusBarColor">@color/asphalt</item>
+        <item name="android:navigationBarColor">@color/asphalt</item>
+        <item name="android:colorAccent">@color/sign_blue</item>
+        <item name="android:windowAnimationStyle">@null</item>
+    </style>
+</resources>
