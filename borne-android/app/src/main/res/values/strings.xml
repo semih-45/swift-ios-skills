@@ -3,9 +3,11 @@
     <string name="app_name">Borne</string>
     <string name="on">Activé</string>
     <string name="off">Désactivé</string>
-    <string name="channel_guidance">Guidage</string>
+    <string name="channel_road">Trajet</string>
     <string name="channel_music">Musique</string>
     <string name="guiding">Guidage en cours</string>
+    <string name="trip">Compteur du trajet</string>
+    <string name="counting">Borne compte les kilomètres</string>
     <string name="stop">Arrêter</string>
     <string name="previous">Précédent</string>
     <string name="pause">Pause</string>

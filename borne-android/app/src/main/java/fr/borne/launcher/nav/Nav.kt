@@ -53,7 +53,6 @@ object Nav {
     fun unlisten(listener: (State) -> Unit) { listeners.remove(listener) }
 
     fun preview(to: Place) {
-        stopService()
         val from = here()
         if (from == null) {
             state = State.Failed(to, "Position inconnue : attendez que le GPS capte, à ciel ouvert.")
@@ -72,7 +71,7 @@ object Nav {
         Prefs.resume = ready.to
         Speaker.say("En route vers ${ready.to.name}. ${Units.spokenDistance(ready.route.length)}.")
         follow(ready.to, ready.route)
-        GuidanceService.start(app)
+        RoadService.start(app)
     }
 
     private fun follow(to: Place, route: Route) {
@@ -88,11 +87,8 @@ object Nav {
         follower = null
         announcer = null
         Speaker.hush()
-        stopService()
         state = State.Idle
     }
-
-    private fun stopService() = GuidanceService.stop()
 
     private fun onFix(fix: Fix) {
         val current = guiding ?: return
@@ -102,7 +98,6 @@ object Nav {
             ticket++
             Prefs.resume = null
             follower = null
-            stopService()
             state = State.Arrived(current.to)
             return
         }

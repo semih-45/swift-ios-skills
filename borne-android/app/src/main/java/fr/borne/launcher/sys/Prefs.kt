@@ -47,7 +47,20 @@ object Prefs {
     var avoidMotorways by flag("avoidMotorways", false)
     var shuffle by flag("shuffle", false)
     var headingUp by flag("headingUp", true)
-    var setupSeen by flag("setupSeen", false)
+    /** Mise en route terminée. Une nouvelle étape à montrer après une mise à jour ? Changer la clé. */
+    var setupSeen by flag("setupSeen.waze", false)
+
+    /** Qui guide, voir [Gps] : un paquet, ou rien pour « Waze si elle est là ». */
+    var gps: String? by nullable("gps")
+
+    /** La petite borne posée sur l'appli de guidage : affichée ou non, de quel côté, à quelle hauteur (0 en haut, 1 en bas). */
+    var miniBorne by flag("miniBorne", true)
+    var miniRight: Boolean
+        get() = store.getBoolean("miniRight", dockRight)
+        set(v) = put { putBoolean("miniRight", v) }
+    var miniHeight: Float
+        get() = store.getFloat("miniHeight", 0.45f)
+        set(v) = put { putFloat("miniHeight", v) }
 
     var home: Place? by place("home")
     var work: Place? by place("work")

@@ -2,14 +2,19 @@ package fr.borne.launcher.sys
 
 import android.Manifest
 import android.annotation.SuppressLint
+import android.content.BroadcastReceiver
 import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
 import android.content.pm.PackageManager
 import android.location.Location
 import android.location.LocationListener
 import android.location.LocationManager
 import android.os.Build
 import android.os.Bundle
+import android.os.Handler
 import android.os.Looper
+import android.os.PowerManager
 import android.os.SystemClock
 import java.util.concurrent.CopyOnWriteArrayList
 
@@ -31,14 +36,17 @@ object LocationHub {
     private const val STALE_MS = 12_000L
     private const val MOVING = 1.4 // m/s : en dessous, le cap du GPS tourne au hasard
     private const val LEAP = 75.0 // m/s : au-delà, c'est le GPS qui saute, pas la voiture qui roule
+    private const val PARKED_MS = 30 * 60_000L
 
     private lateinit var app: Context
+    private val main = Handler(Looper.getMainLooper())
     private val owners = HashSet<Any>()
     private val listeners = CopyOnWriteArrayList<(Fix) -> Unit>()
     private var running = false
     private var anchor: Fix? = null
     private val recent = ArrayDeque<Fix>()
     private var savedAt = 0L
+    private var movedAt = 0L
 
     var last: Fix? = null
         private set
@@ -46,7 +54,13 @@ object LocationHub {
     /** Vrai tant que les positions arrivent régulièrement. */
     val live: Boolean get() = last?.let { SystemClock.elapsedRealtime() - it.elapsed < STALE_MS } ?: false
 
-    fun init(context: Context) { app = context.applicationContext }
+    fun init(context: Context) {
+        app = context.applicationContext
+        val wake = object : BroadcastReceiver() {
+            override fun onReceive(context: Context, intent: Intent) { if (owners.isNotEmpty()) start() }
+        }
+        app.registerReceiver(wake, IntentFilter(Intent.ACTION_SCREEN_ON))
+    }
 
     val granted: Boolean
         get() = app.checkCallingOrSelfPermissionCompat(Manifest.permission.ACCESS_FINE_LOCATION)
@@ -81,12 +95,25 @@ object LocationHub {
             } catch (_: IllegalArgumentException) {
             }
         }
+        if (!running) return
+        movedAt = SystemClock.elapsedRealtime()
+        main.postDelayed(parked, 60_000)
     }
 
     private fun stop() {
         if (!running) return
         running = false
+        main.removeCallbacks(parked)
         runCatching { manager.removeUpdates(source) }
+    }
+
+    /** Voiture garée et écran éteint : le GPS viderait la batterie pour rien. L'écran rallumé le relance. */
+    private val parked = object : Runnable {
+        override fun run() {
+            val screen = app.getSystemService(Context.POWER_SERVICE) as PowerManager
+            if (!screen.isInteractive && SystemClock.elapsedRealtime() - movedAt > PARKED_MS) stop()
+            else main.postDelayed(this, 60_000)
+        }
     }
 
     private val source = object : LocationListener {
@@ -135,6 +162,7 @@ object LocationHub {
             from != null && !leapt && moved > maxOf(10.0, accuracy) -> Geo.bearing(from.lat, from.lon, lat, lon)
             else -> previous?.bearing
         }
+        if (v > MOVING) movedAt = SystemClock.elapsedRealtime()
         val fix = Fix(lat, lon, if (v < 0.6) 0.0 else v, course, accuracy, now)
         if (from == null || moved > maxOf(10.0, accuracy)) anchor = fix
         last = fix

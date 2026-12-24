@@ -4,7 +4,6 @@ import android.Manifest
 import android.annotation.SuppressLint
 import android.app.Activity
 import android.app.role.RoleManager
-import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Rect
@@ -22,6 +21,8 @@ import android.widget.FrameLayout
 import android.widget.Toast
 import fr.borne.launcher.music.Library
 import fr.borne.launcher.music.MediaHub
+import fr.borne.launcher.nav.Nav
+import fr.borne.launcher.nav.RoadService
 import fr.borne.launcher.pages.AppsPage
 import fr.borne.launcher.pages.HomePage
 import fr.borne.launcher.pages.MapPage
@@ -31,12 +32,15 @@ import fr.borne.launcher.pages.SettingsPage
 import fr.borne.launcher.pages.SetupPage
 import fr.borne.launcher.sys.AppEntry
 import fr.borne.launcher.sys.Apps
+import fr.borne.launcher.sys.Gps
 import fr.borne.launcher.sys.LocationHub
+import fr.borne.launcher.sys.Place
 import fr.borne.launcher.sys.Prefs
 import fr.borne.launcher.sys.Trip
 import fr.borne.launcher.sys.Units
 import fr.borne.launcher.ui.Dock
 import fr.borne.launcher.ui.MATCH
+import fr.borne.launcher.ui.MiniBorne
 import fr.borne.launcher.ui.PageId
 import fr.borne.launcher.ui.Scale
 import fr.borne.launcher.ui.Sheet
@@ -56,6 +60,7 @@ class MainActivity : Activity() {
     private var keyboardUp = false
     private var builtWidth = 0
     private var builtHeight = 0
+    private var builtNight = false
     private var onDictated: ((String) -> Unit)? = null
     private val main = Handler(Looper.getMainLooper())
 
@@ -99,6 +104,7 @@ class MainActivity : Activity() {
         builtHeight = root.height
         Scale.update(w, h)
         Theme.refresh()
+        builtNight = Theme.night
         page?.onHide()
         page = null
         pages.clear()
@@ -107,7 +113,7 @@ class MainActivity : Activity() {
         root.setBackgroundColor(Theme.ground)
 
         stage = FrameLayout(this)
-        dock = Dock(this, ::select, ::holdPhone, ::showTrip)
+        dock = Dock(this, ::select, ::holdMap, ::holdPhone, ::showTrip)
         val thick = Dock.THICKNESS.u
         val gap = 12.u
         if (Scale.portrait) {
@@ -159,7 +165,11 @@ class MainActivity : Activity() {
         next.view.animate().alpha(1f).setDuration(140).start()
     }
 
-    private fun select(id: PageId) = if (id == PageId.PHONE) phone() else go(id)
+    private fun select(id: PageId) = when (id) {
+        PageId.PHONE -> phone()
+        PageId.MAP -> openMap()
+        else -> go(id)
+    }
 
     fun openSearch(target: MapPage.Target) {
         go(PageId.MAP)
@@ -198,10 +208,59 @@ class MainActivity : Activity() {
         option("Remettre à zéro", icon = R.drawable.ic_refresh) { Trip.reset(); dock.tick() }
     }
 
+    // ---- Guidage ---------------------------------------------------------------------------
+
+    private var leaving = false
+
+    /** La carte de l'appli qui guide ; celle de Borne sans elle, ou si un trajet y est déjà en cours. */
+    fun openMap() {
+        val gps = Gps.outside
+        if (gps == null || Nav.state !is Nav.State.Idle) go(PageId.MAP) else leaveFor(gps)
+    }
+
+    fun guide(to: Place) {
+        val gps = Gps.outside
+        if (gps != null) { leaveFor(gps, to); return }
+        Nav.preview(to)
+        go(PageId.MAP)
+    }
+
+    /** Passe la main à une appli de guidage. La petite borne et le compteur du trajet l'accompagnent. */
+    fun leaveFor(gps: AppEntry, to: Place? = null) {
+        RoadService.escort(this, true)
+        if (!Gps.open(this, gps, to)) {
+            RoadService.escort(this, false)
+            toast("${gps.label} ne s'ouvre pas")
+            return
+        }
+        leaving = true
+        if (to != null) {
+            Prefs.remember(to)
+            Nav.stop() // deux voix qui guident, c'est une de trop
+        }
+    }
+
+    fun chooseGps(then: () -> Unit) {
+        val now = Gps.outside
+        sheet("Carte et guidage") {
+            Gps.apps.forEach { app -> option(app.label, if (app == now) "Utilisée en ce moment" else "", image = app.icon) { Gps.outside = app; then() } }
+            if (!Gps.hasWaze) option("Installer Waze", "Trafic et alertes en direct", R.drawable.ic_plus) { Gps.wantWaze(); installWaze() }
+            option("Carte de Borne", if (now == null) "Utilisée en ce moment" else "Sans info trafic", R.drawable.ic_borne) { Gps.outside = null; then() }
+        }
+    }
+
+    private fun holdMap() = chooseGps(::openMap)
+
+    fun installWaze() {
+        val store = Intent(Intent.ACTION_VIEW, Uri.parse("market://details?id=${Gps.WAZE}")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        if (!Apps.start(this, store)) toast("Cette tablette n'a pas de magasin d'applis")
+    }
+
     // ---- Applis ----------------------------------------------------------------------------
 
     fun launch(entry: AppEntry) {
-        if (!Apps.launch(this, entry)) toast("${entry.label} ne s'ouvre pas")
+        if (Gps.apps.any { it.packageName == entry.packageName }) leaveFor(entry)
+        else if (!Apps.launch(this, entry)) toast("${entry.label} ne s'ouvre pas")
     }
 
     fun appMenu(entry: AppEntry) = sheet(entry.label) {
@@ -261,13 +320,13 @@ class MainActivity : Activity() {
         }
     }
 
-    fun isHomeApp(): Boolean {
-        if (Build.VERSION.SDK_INT >= 29) {
-            getSystemService(RoleManager::class.java)?.takeIf { it.isRoleAvailable(RoleManager.ROLE_HOME) }
-                ?.let { return it.isRoleHeld(RoleManager.ROLE_HOME) }
+    /** Le droit de poser la petite borne par-dessus les autres applis. */
+    fun askOverlay() {
+        if (Build.VERSION.SDK_INT < 23) return
+        val mine = Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.fromParts("package", packageName, null))
+        if (!Apps.start(this, mine) && !Apps.start(this, Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION))) {
+            toast("Cette tablette ne propose pas ce réglage")
         }
-        val home = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)
-        return packageManager.resolveActivity(home, PackageManager.MATCH_DEFAULT_ONLY)?.activityInfo?.packageName == packageName
     }
 
     @SuppressLint("InlinedApi")
@@ -321,22 +380,30 @@ class MainActivity : Activity() {
             if (builtWidth == 0) { main.postDelayed(this, 50); return }
             dock.tick()
             page?.onTick()
-            // Le soleil se couche pendant le trajet : on passe en nuit sans rien demander.
-            if (++ticks % 60 == 0) {
-                val before = Theme.night
-                Theme.refresh()
-                if (before != Theme.night) restyle()
-            }
+            if (++ticks % 60 == 0) followSun()
             main.postDelayed(this, 1000)
         }
+    }
+
+    /** Le soleil se couche pendant le trajet : on passe en nuit sans rien demander. */
+    private fun followSun(): Boolean {
+        Theme.refresh()
+        if (Theme.night == builtNight) return false
+        restyle()
+        return true
     }
 
     override fun onStart() {
         super.onStart()
         visible = true
+        front?.takeIf { it !== this }?.finishAndRemoveTask()
+        front = this
+        leaving = false
+        MiniBorne.hide()
         LocationHub.acquire(this)
+        RoadService.escort(this, false)
         MediaHub.refresh()
-        if (builtWidth != 0) page?.onShow()
+        if (builtWidth != 0 && !followSun()) page?.onShow()
         main.removeCallbacks(tick)
         main.post(tick)
     }
@@ -346,7 +413,14 @@ class MainActivity : Activity() {
         main.removeCallbacks(tick)
         if (builtWidth != 0) page?.onHide()
         LocationHub.release(this)
+        // Seulement une fois l'autre appli à l'écran : posée plus tôt, elle couvrirait Borne.
+        if (leaving) MiniBorne.show(this)
         super.onStop()
+    }
+
+    override fun onDestroy() {
+        if (front === this) front = null
+        super.onDestroy()
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -386,11 +460,15 @@ class MainActivity : Activity() {
             page?.onBack() == true -> Unit
             current != PageId.HOME -> go(PageId.HOME)
             // En tant qu'écran d'accueil il n'y a rien derrière ; sinon on rend la main.
-            !isHomeApp() -> moveTaskToBack(true)
+            !Apps.isHome(this) -> moveTaskToBack(true)
         }
     }
 
     private companion object {
+        /** Devenue écran d'accueil, Borne est rouverte à part par Android : l'ancienne fenêtre s'efface alors. */
+        @SuppressLint("StaticFieldLeak")
+        var front: MainActivity? = null
+
         const val ASK_LOCATION = 1
         const val ASK_MUSIC = 2
         const val ASK_HOME = 3

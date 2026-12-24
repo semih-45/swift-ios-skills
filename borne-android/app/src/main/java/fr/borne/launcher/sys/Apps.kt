@@ -1,5 +1,6 @@
 package fr.borne.launcher.sys
 
+import android.app.role.RoleManager
 import android.content.ActivityNotFoundException
 import android.content.BroadcastReceiver
 import android.content.ComponentName
@@ -13,18 +14,20 @@ import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.provider.Settings
+import fr.borne.launcher.MainActivity
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.Executors
 
 class AppEntry(val label: String, val component: ComponentName, val icon: Drawable) {
     val key: String get() = component.flattenToString()
+    val packageName: String get() = component.packageName
 }
 
 /** Les applis installées sur la tablette. */
 object Apps {
     // Proposées d'office sur l'accueil si elles sont présentes, dans cet ordre.
     private val FAVOURITES = listOf(
-        "com.waze", "com.spotify.music", "deezer.android.app", "com.google.android.apps.youtube.music",
+        "com.spotify.music", "deezer.android.app", "com.google.android.apps.youtube.music",
         "com.google.android.apps.maps", "com.whatsapp", "net.osmand", "app.organicmaps", "com.amazon.mp3",
         "com.radio.fmradio", "com.google.android.youtube",
     )
@@ -36,6 +39,10 @@ object Apps {
     private val listeners = CopyOnWriteArrayList<() -> Unit>()
 
     var all: List<AppEntry> = emptyList()
+        private set
+
+    /** Parmi elles, celles qui savent guider vers un lieu, Waze en tête. */
+    var guides: List<AppEntry> = emptyList()
         private set
     var loaded = false
         private set
@@ -72,8 +79,12 @@ object Apps {
             }
             .distinctBy { it.component }
             .naturally { it.label }
+        val drivers = pm.queryIntentActivities(Intent(Intent.ACTION_VIEW, Uri.parse("geo:0,0?q=0,0")), PackageManager.MATCH_DEFAULT_ONLY)
+            .mapTo(hashSetOf(Gps.WAZE)) { it.activityInfo.packageName }
+        val able = list.filter { it.packageName in drivers }.distinctBy { it.packageName }.sortedBy { it.packageName != Gps.WAZE }
         main.post {
             all = list
+            guides = able
             loaded = true
             listeners.forEach { it() }
         }
@@ -84,7 +95,7 @@ object Apps {
     /** Raccourcis de l'accueil : ceux choisis, sinon les applis connues, sinon rien. */
     fun pinned(): List<AppEntry> =
         if (Prefs.pinnedChosen) Prefs.pinned.mapNotNull(::find)
-        else FAVOURITES.mapNotNull { name -> all.firstOrNull { it.component.packageName == name } }.take(4)
+        else FAVOURITES.mapNotNull { name -> all.firstOrNull { it.packageName == name } }.take(4)
 
     fun togglePin(entry: AppEntry) {
         val now = pinned().map { it.key }
@@ -96,7 +107,7 @@ object Apps {
 
     /** Les applis qui ont l'air de téléphoner, pour les proposer en tête. */
     fun phoneCandidates(): List<AppEntry> =
-        all.filter { PHONE.containsMatchIn(it.label) || PHONE.containsMatchIn(it.component.packageName.replace('.', ' ')) }
+        all.filter { PHONE.containsMatchIn(it.label) || PHONE.containsMatchIn(it.packageName.replace('.', ' ')) }
 
     fun launch(context: Context, entry: AppEntry): Boolean = start(
         context,
@@ -109,7 +120,7 @@ object Apps {
 
     fun details(context: Context, entry: AppEntry): Boolean = start(
         context,
-        Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", entry.component.packageName, null))
+        Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", entry.packageName, null))
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
     )
 
@@ -123,26 +134,23 @@ object Apps {
             false
         }
 
-    // ---- Autres GPS ------------------------------------------------------------------------
+    // ---- Borne elle-même -------------------------------------------------------------------
 
-    class Navigator(val label: String, val icon: Drawable, val intent: Intent)
+    fun isHome(context: Context): Boolean {
+        if (Build.VERSION.SDK_INT >= 29) {
+            context.getSystemService(RoleManager::class.java)?.takeIf { it.isRoleAvailable(RoleManager.ROLE_HOME) }
+                ?.let { return it.isRoleHeld(RoleManager.ROLE_HOME) }
+        }
+        val home = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)
+        return context.packageManager.resolveActivity(home, PackageManager.MATCH_DEFAULT_ONLY)?.activityInfo?.packageName == context.packageName
+    }
 
-    /** Les applis de navigation capables de guider vers ce lieu. */
-    fun navigators(place: Place): List<Navigator> {
-        val pm = app.packageManager
-        val at = "${place.lat},${place.lon}"
-        val geo = Intent(Intent.ACTION_VIEW, Uri.parse("geo:$at?q=$at(${Uri.encode(place.name)})"))
-        return pm.queryIntentActivities(geo, PackageManager.MATCH_DEFAULT_ONLY)
-            .filter { it.activityInfo.packageName != app.packageName }
-            .distinctBy { it.activityInfo.packageName }
-            .map {
-                val name = it.activityInfo.packageName
-                val intent = when (name) {
-                    "com.waze" -> Intent(Intent.ACTION_VIEW, Uri.parse("https://waze.com/ul?ll=$at&navigate=yes"))
-                    "com.google.android.apps.maps" -> Intent(Intent.ACTION_VIEW, Uri.parse("google.navigation:q=$at"))
-                    else -> Intent(geo)
-                }
-                Navigator(it.loadLabel(pm).toString(), it.loadIcon(pm), intent.setPackage(name).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-            }
+    /**
+     * Ramène Borne à l'écran. Si elle est l'écran d'accueil, il faut passer par le bouton Accueil
+     * d'Android : appelée par son nom, elle s'ouvrirait une seconde fois à côté de la première.
+     */
+    fun borne(context: Context): Intent {
+        val home = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        return if (isHome(context)) home else home.setClass(context, MainActivity::class.java)
     }
 }

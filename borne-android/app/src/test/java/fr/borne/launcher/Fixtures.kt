@@ -46,17 +46,24 @@ object Fixtures {
         put(Library, "status", Library.Status.READY)
     }
 
-    fun apps() {
+    val waze = app("Waze", "com.waze", 0xFF4F7CAC)
+
+    private fun app(label: String, name: String, color: Long) = AppEntry(
+        label, ComponentName(name, "$name.Main"),
+        GradientDrawable().apply { cornerRadius = 22f; setColor(color.toInt()); setSize(96, 96) },
+    )
+
+    /** [guides] : les applis de guidage installées, en plus des autres. */
+    fun apps(vararg guides: AppEntry) {
         // La vraie liste, vide ici, arrive d'abord ; on la remplace ensuite.
         repeat(20) { Thread.sleep(10); shadowOf(Looper.getMainLooper()).idle() }
         val fake = listOf(
             "Bluetooth" to 0xFF1467C8, "Calculatrice" to 0xFF8A6B4F, "Caméra de recul" to 0xFF23282C, "Égaliseur" to 0xFF9C3587,
             "Fichiers" to 0xFFF0A51C, "Galerie" to 0xFF2E9E6B, "Horloge" to 0xFF3C4C8F, "Météo" to 0xFF3BA0D0, "Navigateur" to 0xFF2C7FB8,
             "Paramètres" to 0xFF59636B, "Radio FM" to 0xFF7A2E8E, "Vidéo" to 0xFFC43D3D,
-        ).mapIndexed { i, (label, color) ->
-            AppEntry(label, ComponentName("test.appli$i", "test.appli$i.Main"), GradientDrawable().apply { cornerRadius = 22f; setColor(color.toInt()); setSize(96, 96) })
-        }
-        put(Apps, "all", fake)
+        ).mapIndexed { i, (label, color) -> app(label, "test.appli$i", color) }
+        put(Apps, "all", fake + guides)
+        put(Apps, "guides", guides.toList())
         put(Apps, "loaded", true)
         Prefs.pinned = listOf(10, 0, 7).map { fake[it].key }
     }

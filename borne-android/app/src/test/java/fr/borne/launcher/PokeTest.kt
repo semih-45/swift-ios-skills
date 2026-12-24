@@ -23,9 +23,12 @@ import fr.borne.launcher.music.MediaHub
 import fr.borne.launcher.music.Player
 import fr.borne.launcher.nav.Nav
 import fr.borne.launcher.nav.Route
+import fr.borne.launcher.sys.AppEntry
+import fr.borne.launcher.sys.Gps
 import fr.borne.launcher.sys.Http
 import fr.borne.launcher.sys.HttpError
 import fr.borne.launcher.sys.LocationHub
+import fr.borne.launcher.ui.MiniBorne
 import org.json.JSONObject
 import org.junit.After
 import org.junit.Before
@@ -38,6 +41,7 @@ import org.robolectric.Shadows.shadowOf
 import org.robolectric.android.controller.ActivityController
 import org.robolectric.shadows.ShadowMediaPlayer
 import org.robolectric.shadows.ShadowMediaPlayer.MediaInfo
+import org.robolectric.shadows.ShadowSettings
 import org.robolectric.shadows.ShadowTextToSpeech
 import java.io.IOException
 import java.time.Duration
@@ -72,7 +76,7 @@ class PokeTest {
         shadowOf(app.getSystemService(Context.LOCATION_SERVICE) as LocationManager).setProviderEnabled(LocationManager.GPS_PROVIDER, true)
         LocationHub.reset()
         ShadowTextToSpeech.addLanguageAvailability(Locale.FRANCE)
-        Fixtures.apps()
+        ShadowSettings.setCanDrawOverlays(true)
     }
 
     @After fun restore() {
@@ -80,6 +84,7 @@ class PokeTest {
         ShadowMediaPlayer.resetStaticState()
         Thread.setDefaultUncaughtExceptionHandler(previousHandler)
         Player.pause()
+        MiniBorne.hide()
         Nav.stop()
         control.pause().stop().destroy()
     }
@@ -87,8 +92,11 @@ class PokeTest {
     @Test fun paysage() = poke(1024, 600, 1)
     @Test fun petitEcran() = poke(800, 480, 2)
     @Test fun portrait() = poke(768, 1024, 3)
+    @Test fun paysageAvecWaze() = poke(1024, 600, 4, Fixtures.waze)
+    @Test fun portraitAvecWaze() = poke(768, 1024, 5, Fixtures.waze)
 
-    private fun poke(w: Int, h: Int, seed: Int) {
+    private fun poke(w: Int, h: Int, seed: Int, vararg guides: AppEntry) {
+        Fixtures.apps(*guides)
         val dice = Random(seed)
         val net = Random(seed)
         Http.transport = { url, _ -> reply(url, synchronized(net) { net.nextInt(12) }) }
@@ -123,7 +131,7 @@ class PokeTest {
         in 66..80 -> drive(dice)
         in 81..86 -> type(dice)
         in 87..88 -> { control.newIntent(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)); "bouton accueil" }
-        89 -> { control.pause().stop(); rest(4_000); control.restart().start().resume(); "autre appli puis retour" }
+        89 -> elsewhere(dice)
         90 -> { control.recreate(); "écran recréé" }
         91 -> { MediaHub.show(if (dice.nextBoolean()) Fixtures.playing(own = false) else null); "autre lecteur" }
         92 -> permission(dice)
@@ -132,6 +140,29 @@ class PokeTest {
         95 -> voice(dice)
         96 -> { Library.refresh(); Fixtures.library(); "clé rebranchée" }
         else -> { rest(dice.nextLong(1_000, 20_000)); "attente" }
+    }
+
+    /** Une autre appli devant, puis retour ; si c'est Waze, la petite borne reçoit aussi des appuis. */
+    private fun elsewhere(dice: Random): String {
+        Gps.outside?.let(host::launch)
+        control.pause().stop()
+        rest(dice.nextLong(0, 90_000))
+        val mini = MiniBorne::class.java.getDeclaredField("up").apply { isAccessible = true }.get(null) as MiniBorne?
+        if (mini != null) repeat(dice.nextInt(6)) {
+            val down = SystemClock.uptimeMillis()
+            val (x, y) = dice.nextInt(78).toFloat() to dice.nextInt(mini.height.coerceAtLeast(1)).toFloat()
+            val (dx, dy) = if (dice.nextBoolean()) 0f to 0f else dice.nextInt(-900, 900).toFloat() to dice.nextInt(-900, 900).toFloat()
+            for (i in 0..4) {
+                val action = when (i) { 0 -> MotionEvent.ACTION_DOWN; 4 -> MotionEvent.ACTION_UP; else -> MotionEvent.ACTION_MOVE }
+                mini.dispatchTouchEvent(MotionEvent.obtain(down, down + i * 20, action, x + dx * i / 4, y + dy * i / 4, 0))
+                rest(20)
+            }
+            MediaHub.show(if (dice.nextBoolean()) Fixtures.playing(own = false) else null)
+            if (dice.nextBoolean()) drive(dice)
+            rest(dice.nextLong(0, 400))
+        }
+        control.restart().start().resume()
+        return "autre appli puis retour" + if (mini != null) ", petite borne" else ""
     }
 
     // ---- Doigts ----------------------------------------------------------------------------

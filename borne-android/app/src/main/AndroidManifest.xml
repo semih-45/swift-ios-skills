@@ -14,6 +14,8 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_LOCATION" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- La petite borne posée par-dessus Waze. -->
+    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
 
     <!-- Une tablette de voiture n'a ni écran tactile certifié, ni téléphone, ni parfois de GPS déclaré. -->
     <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
@@ -71,7 +73,7 @@
         </activity>
 
         <service
-            android:name=".nav.GuidanceService"
+            android:name=".nav.RoadService"
             android:exported="false"
             android:foregroundServiceType="location" />
 

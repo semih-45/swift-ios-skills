@@ -19,8 +19,8 @@ android {
         applicationId = "fr.borne.launcher"
         minSdk = 21
         targetSdk = 34
-        versionCode = 1
-        versionName = "1.0"
+        versionCode = 2
+        versionName = "1.1"
     }
 
     signingConfigs {
@@ -69,6 +69,7 @@ android {
             test.systemProperty("borne.poke", providers.gradleProperty("poke").getOrElse(""))
             test.systemProperty("robolectric.pixelCopyRenderMode", "hardware")
             test.maxHeapSize = "2g"
+            test.maxParallelForks = (Runtime.getRuntime().availableProcessors() / 2).coerceAtLeast(1)
         }
     }
 

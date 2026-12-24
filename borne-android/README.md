@@ -1,8 +1,16 @@
 # Borne
 
-Écran de conduite pour tablette de voiture Android : carte et guidage GPS avec voix en français, musique, téléphone, applis. S'installe avec un seul fichier APK copié sur une clé USB. Application personnelle, sans lien avec Apple ni avec CarPlay : elle ne recopie pas l'écran d'un téléphone.
+Écran de conduite pour tablette de voiture Android : Waze ou sa propre carte pour le guidage, musique, téléphone, applis. S'installe avec un seul fichier APK copié sur une clé USB. Application personnelle, sans lien avec Apple, CarPlay ni Waze : elle ne recopie pas l'écran d'un téléphone.
 
 Android 5.0 ou plus récent. Sans services Google. Sans publicité ni compte ; rien n'est envoyé ailleurs qu'aux services de carte ci-dessous.
+
+## Avec Waze
+
+Dès que Waze est installée sur la tablette, elle guide à la place de Borne : le bouton Carte l'ouvre, la maison, le travail et les adresses cherchées lui sont envoyées par ses [liens officiels](https://developers.google.com/waze/deeplinks). Waze n'est pas fournie avec Borne et s'affiche dans sa propre fenêtre ; elle demande Android 10 et une connexion.
+
+La petite borne reste posée par-dessus : sa calotte ramène à Borne, sa pierre commande la musique, et on la fait glisser où elle ne gêne pas. Il faut l'autorisation « Superposition aux autres applis », qu'Android refuse aux tablettes « Go » à petite mémoire ; le bouton Accueil d'Android reste alors le chemin du retour. Pendant ce temps, un service compte les kilomètres du trajet.
+
+Un appui long sur Carte change d'appli de guidage ou revient à la carte de Borne. Sans Waze, Borne guide elle-même, voix comprise.
 
 ## Construire l'APK
 
@@ -37,8 +45,8 @@ keyPassword=…
 | `nav/` | recherche d'adresse, itinéraire, suivi, phrases et voix |
 | `music/` | lecteur intégré, clé USB, pilotage des autres lecteurs |
 | `pages/` | les écrans |
-| `ui/` | la borne, les panneaux, les jauges |
-| `sys/` | GPS, réglages, applis installées, réseau |
+| `ui/` | la borne, la petite borne, les panneaux, les jauges |
+| `sys/` | GPS, choix du guidage, réglages, applis installées, réseau |
 
 Toutes les tailles sont en `u`, 1/600 de la hauteur de l'écran (de la largeur en portrait) : les tablettes de voiture annoncent souvent une densité fausse, elle est ignorée.
 
@@ -53,6 +61,6 @@ Tous gratuits et sans clé, pour un usage personnel. Une diffusion large demande
 | Lieux, étranger | Nominatim |
 | Itinéraires | serveur de démonstration OSRM, FOSSGIS (OSRM et Valhalla) en secours |
 
-La carte déjà affichée reste sur la tablette (400 Mo au plus). La recherche et le calcul d'itinéraire demandent une connexion. Pas d'info trafic.
+La carte déjà affichée reste sur la tablette (400 Mo au plus). La recherche et le calcul d'itinéraire demandent une connexion. Pas d'info trafic : c'est l'intérêt de Waze.
 
 Police : B612, Airbus, licence SIL OFL 1.1 (`app/src/main/assets/fonts/OFL.txt`).

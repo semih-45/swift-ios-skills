@@ -1,5 +1,6 @@
 package fr.borne.launcher.pages
 
+import android.os.Build
 import android.view.Gravity
 import android.view.View
 import android.widget.LinearLayout
@@ -8,9 +9,12 @@ import fr.borne.launcher.MainActivity
 import fr.borne.launcher.R
 import fr.borne.launcher.music.Library
 import fr.borne.launcher.music.MediaHub
+import fr.borne.launcher.sys.Apps
+import fr.borne.launcher.sys.Gps
 import fr.borne.launcher.sys.LocationHub
 import fr.borne.launcher.sys.Prefs
 import fr.borne.launcher.ui.MATCH
+import fr.borne.launcher.ui.MiniBorne
 import fr.borne.launcher.ui.PageId
 import fr.borne.launcher.ui.Plate
 import fr.borne.launcher.ui.Theme
@@ -37,16 +41,31 @@ class SetupPage(host: MainActivity) : Page(host) {
         put(ScrollView(host).apply { isVerticalScrollBarEnabled = false; addView(steps) }, MATCH, 0, 1f)
     }
 
-    override fun onShow() = fill()
+    override fun onShow() { Apps.listen(onApps); fill() }
+    override fun onHide() = Apps.unlisten(onApps)
+
+    /** Waze vient peut-être de s'installer. */
+    private val onApps: () -> Unit = ::fill
 
     /** Rappelé au retour d'un réglage Android. */
     fun fill() {
         steps.clear()
         step(R.drawable.ic_recenter, "Position", "Pour la carte, le guidage et la vitesse", LocationHub.granted, "Autoriser") { host.askLocation() }
+        if (Gps.wantsWaze) step(R.drawable.ic_map, "Waze", waze(), Gps.hasWaze, "Installer") { host.installWaze() }
+        Gps.outside?.takeIf { Prefs.miniBorne && Build.VERSION.SDK_INT >= 23 && MiniBorne.possible(host) }?.let {
+            step(R.drawable.ic_pin, "Petite borne", "Reste posée sur ${it.label} pour revenir ici et commander la musique. Dans la liste, activez Borne.", MiniBorne.allowed(host), "Autoriser") { host.askOverlay() }
+        }
         step(R.drawable.ic_music, "Musique", "Pour lire la tablette et les clés USB", Library.granted, "Autoriser") { host.askMusic() }
         step(R.drawable.ic_album, "Autres applis musicales", "Pour piloter Spotify, Deezer ou la radio depuis l'accueil. Dans la liste, activez Borne.", MediaHub.granted, "Autoriser") { host.askMediaAccess() }
-        step(R.drawable.ic_borne, "Ouvrir au démarrage", "Choisissez Borne comme écran d'accueil : elle s'affichera dès que la tablette s'allume.", host.isHomeApp(), "Choisir") { host.askHome() }
+        step(R.drawable.ic_borne, "Ouvrir au démarrage", "Choisissez Borne comme écran d'accueil : elle s'affichera dès que la tablette s'allume.", Apps.isHome(host), "Choisir") { host.askHome() }
         step(R.drawable.ic_house, "Maison", "Pour rentrer en deux touches", Prefs.home != null, "Ajouter") { host.openSearch(MapPage.Target.HOME) }
+    }
+
+    private fun waze(): String {
+        val own = "Sans elle, Borne guide avec sa propre carte."
+        return if (Gps.hasWaze) "Guide avec le trafic et les alertes"
+        else if (Build.VERSION.SDK_INT >= Gps.WAZE_SINCE) "Pour guider avec le trafic et les alertes. $own"
+        else "Waze demande Android 10, cette tablette a Android ${Build.VERSION.RELEASE}. $own"
     }
 
     private fun step(icon: Int, title: String, why: String, done: Boolean, action: String, onClick: () -> Unit) {

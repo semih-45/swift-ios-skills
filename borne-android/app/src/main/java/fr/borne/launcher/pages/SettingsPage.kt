@@ -10,9 +10,11 @@ import fr.borne.launcher.R
 import fr.borne.launcher.map.TileRepo
 import fr.borne.launcher.nav.Speaker
 import fr.borne.launcher.sys.Apps
+import fr.borne.launcher.sys.Gps
 import fr.borne.launcher.sys.Prefs
 import fr.borne.launcher.ui.CapColor
 import fr.borne.launcher.ui.MATCH
+import fr.borne.launcher.ui.MiniBorne
 import fr.borne.launcher.ui.PageId
 import fr.borne.launcher.ui.Plate
 import fr.borne.launcher.ui.Scale
@@ -37,6 +39,11 @@ class SettingsPage(host: MainActivity) : Page(host) {
     private val body: LinearLayout = host.column()
     private val voiceNote = host.text("", 20, color = Theme.inkSoft, lines = 3)
     private val cache = host.text("", 20, color = Theme.inkSoft)
+    private val gps = Gps.outside
+    private val mini = Toggle(host, false) { on ->
+        Prefs.miniBorne = on
+        if (on && !MiniBorne.allowed(host)) host.askOverlay()
+    }
 
     override val view: View = host.column().apply {
         val head = host.row()
@@ -56,13 +63,22 @@ class SettingsPage(host: MainActivity) : Page(host) {
             line("Plein écran", "Cache les barres d'Android ; un glissement depuis le bord les fait revenir", Toggle(host, Prefs.fullscreen) { Prefs.fullscreen = it; host.applySystemBars() }),
             line("Écran toujours allumé", null, Toggle(host, Prefs.keepAwake) { Prefs.keepAwake = it; host.applySystemBars() }),
         )
+        // Quand Waze guide, les péages et la voix se règlent dans Waze.
+        val guiding = when {
+            gps == null -> arrayOf(
+                line("Éviter les péages", null, Toggle(host, Prefs.avoidTolls) { Prefs.avoidTolls = it }),
+                line("Éviter les autoroutes", null, Toggle(host, Prefs.avoidMotorways) { Prefs.avoidMotorways = it }),
+                liveLine("Voix du guidage", voiceNote, Toggle(host, Prefs.voice) { Prefs.voice = it }),
+                line("Essayer la voix", null, host.button("Écouter", size = 22) { trySpeak() }),
+            )
+            MiniBorne.possible(host) -> arrayOf(line("Petite borne", "Posée sur ${gps.label}, pour revenir ici et commander la musique", mini))
+            else -> emptyArray()
+        }
         section(
             "Conduite",
+            line("Carte et guidage", gps?.label ?: "Carte de Borne", host.button("Choisir", size = 22) { host.chooseGps { host.go(PageId.SETTINGS, true) } }),
+            *guiding,
             line("Carte dans le sens de la marche", "Sinon, le nord reste en haut", Toggle(host, Prefs.headingUp) { Prefs.headingUp = it }),
-            line("Éviter les péages", null, Toggle(host, Prefs.avoidTolls) { Prefs.avoidTolls = it }),
-            line("Éviter les autoroutes", null, Toggle(host, Prefs.avoidMotorways) { Prefs.avoidMotorways = it }),
-            liveLine("Voix du guidage", voiceNote, Toggle(host, Prefs.voice) { Prefs.voice = it }),
-            line("Essayer la voix", null, host.button("Écouter", size = 22) { trySpeak() }),
             line("Unités", null, host.segments(listOf(false to "km/h", true to "mph"), Prefs.miles) { Prefs.miles = it }),
         )
         section(
@@ -83,9 +99,12 @@ class SettingsPage(host: MainActivity) : Page(host) {
     }
 
     override fun onShow() {
-        Speaker.onVoiceKnown = ::describeVoice
-        Speaker.recheck()
-        describeVoice()
+        mini.checked = Prefs.miniBorne && MiniBorne.allowed(host)
+        if (gps == null) {
+            Speaker.onVoiceKnown = ::describeVoice
+            Speaker.recheck()
+            describeVoice()
+        }
         worker.execute {
             val size = TileRepo.diskSize() / 1_048_576
             host.runOnUiThread { cache.set("$size Mo, utilisable sans connexion") }

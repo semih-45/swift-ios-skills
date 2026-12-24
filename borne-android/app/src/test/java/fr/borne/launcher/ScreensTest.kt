@@ -10,6 +10,10 @@ import android.os.HandlerThread
 import android.os.Looper
 import android.os.SystemClock
 import android.view.PixelCopy
+import android.view.View
+import android.view.ViewGroup
+import android.view.WindowManager
+import android.widget.ScrollView
 import fr.borne.launcher.music.MediaHub
 import fr.borne.launcher.nav.Nav
 import fr.borne.launcher.nav.Route
@@ -19,8 +23,10 @@ import fr.borne.launcher.sys.Http
 import fr.borne.launcher.sys.LocationHub
 import fr.borne.launcher.sys.Place
 import fr.borne.launcher.sys.Prefs
+import fr.borne.launcher.ui.MiniBorne
 import fr.borne.launcher.ui.PageId
 import fr.borne.launcher.ui.ThemeMode
+import fr.borne.launcher.ui.u
 import org.json.JSONObject
 import org.junit.After
 import org.junit.Assume.assumeTrue
@@ -32,6 +38,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.android.controller.ActivityController
+import org.robolectric.shadows.ShadowSettings
 import org.robolectric.shadows.ShadowSystemClock
 import java.io.File
 import java.security.MessageDigest
@@ -138,6 +145,28 @@ class ScreensTest {
         shot("12-reglages", 4)
         host.go(PageId.SETUP)
         shot("13-mise-en-route", 4)
+
+        // Les mêmes quand Waze guide
+        Nav.stop()
+        Fixtures.apps(Fixtures.waze)
+        host.go(PageId.HOME, true)
+        MediaHub.show(Fixtures.playing())
+        shot("14-accueil-waze") { at(1500.0, 9.0) }
+        host.chooseGps {}
+        shot("15-choix-gps", 4)
+        host.go(PageId.SETTINGS, true)
+        settle(2)
+        scroll(host.window.decorView)
+        shot("16-reglages-waze", 4)
+        host.go(PageId.SETUP)
+        shot("17-mise-en-route-waze", 4)
+        host.go(PageId.MAP)
+        shot("18-petite-borne", 20) { at(1500.0, 9.0) }
+    }
+
+    private fun scroll(view: View) {
+        if (view is ScrollView) view.scrollTo(0, 470.u)
+        else if (view is ViewGroup) for (i in 0 until view.childCount) scroll(view.getChildAt(i))
     }
 
     private fun page(): Any = Fixtures.peek(host, "page")!!
@@ -163,7 +192,25 @@ class ScreensTest {
         shadowOf(thread.looper).idle()
         if (!copied) view.draw(Canvas(bitmap))
         thread.quitSafely()
+        if ("petite-borne" in name) placeMini(Canvas(bitmap))
         File(folder, "$name.png").outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
+    }
+
+    /** La petite borne, avec et sans musique, telle qu'elle se pose sur une autre carte. */
+    private fun placeMini(canvas: Canvas) {
+        ShadowSettings.setCanDrawOverlays(true)
+        listOf(Fixtures.playing(), null).forEach { music ->
+            MediaHub.show(music)
+            MiniBorne.show(app)
+            settle(2)
+            val mini = MiniBorne::class.java.getDeclaredField("up").apply { isAccessible = true }.get(null) as View
+            val spot = mini.layoutParams as WindowManager.LayoutParams
+            canvas.save()
+            canvas.translate(if (music == null) canvas.width - mini.width - spot.x.toFloat() - 100.u else 160.u + spot.x.toFloat(), spot.y.toFloat())
+            mini.draw(canvas)
+            canvas.restore()
+            MiniBorne.hide()
+        }
     }
 
     private fun cached(url: String, load: () -> ByteArray): ByteArray {

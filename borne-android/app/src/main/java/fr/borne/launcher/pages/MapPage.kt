@@ -27,9 +27,10 @@ import fr.borne.launcher.map.RoadFinder
 import fr.borne.launcher.nav.Geocoder
 import fr.borne.launcher.nav.Nav
 import fr.borne.launcher.nav.Speaker
-import fr.borne.launcher.sys.Apps
+import fr.borne.launcher.sys.AppEntry
 import fr.borne.launcher.sys.Fix
 import fr.borne.launcher.sys.Geo
+import fr.borne.launcher.sys.Gps
 import fr.borne.launcher.sys.LatLon
 import fr.borne.launcher.sys.LocationHub
 import fr.borne.launcher.sys.Place
@@ -460,7 +461,7 @@ class MapPage(host: MainActivity) : Page(host) {
     private fun pick(place: Place) {
         hideKeyboard()
         when (target) {
-            Target.GO -> { searching = false; Nav.preview(place) }
+            Target.GO -> { closeSearch(); host.guide(place) }
             Target.HOME, Target.WORK -> save(place, target)
         }
     }
@@ -480,7 +481,7 @@ class MapPage(host: MainActivity) : Page(host) {
     private fun goTo(at: LatLon) {
         if (Nav.guiding != null) return
         if (searching && target != Target.GO) { pickPoint(at); return }
-        locate(at) { Nav.preview(it) }
+        locate(at) { host.guide(it) }
     }
 
     private fun locate(at: LatLon, done: (Place) -> Unit) = network.execute {
@@ -524,7 +525,7 @@ class MapPage(host: MainActivity) : Page(host) {
                 panel.put(host.button("Démarrer", Theme.green, Theme.ON_SIGN, R.drawable.ic_recenter, 30) { Nav.start() }, MATCH, 96.u, left = 14.u, right = 14.u, bottom = 10.u)
             }
         }
-        val others = Apps.navigators(to)
+        val others = Gps.apps
         val foot = host.row()
         if (others.isNotEmpty()) {
             foot.put(host.button(if (others.size == 1) others[0].label else "Autre GPS", size = 22) { openWith(to, others) }, 0, BUTTON.u, 1f, right = 8.u)
@@ -536,14 +537,9 @@ class MapPage(host: MainActivity) : Page(host) {
 
     private fun grow() = panel.put(View(host), 1, if (Scale.portrait) 20.u else 0, if (Scale.portrait) 0f else 1f)
 
-    private fun openWith(to: Place, others: List<Apps.Navigator>) {
-        fun open(n: Apps.Navigator) {
-            Prefs.remember(to)
-            if (!Apps.start(host, n.intent)) host.toast("${n.label} ne s'ouvre pas")
-            Nav.stop()
-        }
-        if (others.size == 1) { open(others[0]); return }
-        host.sheet("Guider avec") { others.forEach { n -> option(n.label, image = n.icon) { open(n) } } }
+    private fun openWith(to: Place, others: List<AppEntry>) {
+        if (others.size == 1) { host.leaveFor(others[0], to); return }
+        host.sheet("Guider avec") { others.forEach { app -> option(app.label, image = app.icon) { host.leaveFor(app, to) } } }
     }
 
     private fun saveAs(place: Place) = host.sheet("Enregistrer ce lieu") {

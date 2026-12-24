@@ -26,6 +26,7 @@ enum class PageId { HOME, MAP, MUSIC, PHONE, APPS, SETTINGS, SETUP }
 class Dock(
     context: Context,
     private val onSelect: (PageId) -> Unit,
+    onMapHold: () -> Unit,
     onPhoneHold: () -> Unit,
     onTrip: () -> Unit,
 ) : FrameLayout(context) {
@@ -44,7 +45,7 @@ class Dock(
         if (lying) stack.put(cap, capSize.u, MATCH) else stack.put(cap, MATCH, capSize.u)
 
         item(R.drawable.ic_borne, "Accueil", PageId.HOME)
-        item(R.drawable.ic_map, "Carte", PageId.MAP)
+        item(R.drawable.ic_map, "Carte", PageId.MAP).setOnLongClickListener { onMapHold(); true }
         item(R.drawable.ic_music, "Musique", PageId.MUSIC)
         item(R.drawable.ic_phone, "Téléphone", PageId.PHONE).setOnLongClickListener { onPhoneHold(); true }
         item(R.drawable.ic_apps, "Applications", PageId.APPS)

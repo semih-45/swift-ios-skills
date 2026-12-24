@@ -48,7 +48,7 @@ class Sheet(context: Context, title: String, private val onClose: () -> Unit) : 
         }
         when {
             image != null -> line.put(ImageView(context).apply { setImageDrawable(image) }, 50.u, 50.u, right = 18.u)
-            icon != 0 -> line.put(context.picto(icon, tint), 32.u, 32.u, left = 6.u, right = 20.u)
+            icon != 0 -> line.put(context.picto(icon, tint), 32.u, 32.u, left = 9.u, right = 27.u)
         }
         val words = context.column().put(context.text(label, 25, bold = true, color = tint), WRAP, WRAP)
         if (detail.isNotEmpty()) words.put(context.text(detail, 20, color = Theme.inkSoft, lines = 2), WRAP, WRAP, top = 4.u)

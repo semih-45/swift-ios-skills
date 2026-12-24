@@ -10,8 +10,8 @@ import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.os.Build
 import android.os.IBinder
-import fr.borne.launcher.MainActivity
 import fr.borne.launcher.R
+import fr.borne.launcher.sys.Apps
 
 /** Empêche Android de couper la musique quand Borne n'est plus à l'écran. */
 class PlayerService : Service() {
@@ -48,9 +48,7 @@ class PlayerService : Service() {
     }
 
     private fun build(): Notification {
-        val open = PendingIntent.getActivity(
-            this, 0, Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), IMMUTABLE,
-        )
+        val open = PendingIntent.getActivity(this, 0, Apps.borne(this), IMMUTABLE)
         val builder = if (Build.VERSION.SDK_INT >= 26) {
             (getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager).createNotificationChannel(
                 NotificationChannel(CHANNEL, getString(R.string.channel_music), NotificationManager.IMPORTANCE_LOW),

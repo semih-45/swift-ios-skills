@@ -14,6 +14,7 @@ import fr.borne.launcher.music.NowPlaying
 import fr.borne.launcher.nav.Nav
 import fr.borne.launcher.sys.Apps
 import fr.borne.launcher.sys.Fix
+import fr.borne.launcher.sys.Gps
 import fr.borne.launcher.sys.LocationHub
 import fr.borne.launcher.sys.Place
 import fr.borne.launcher.sys.Prefs
@@ -32,6 +33,7 @@ import fr.borne.launcher.ui.WRAP
 import fr.borne.launcher.ui.button
 import fr.borne.launcher.ui.clear
 import fr.borne.launcher.ui.column
+import fr.borne.launcher.ui.floating
 import fr.borne.launcher.ui.iconButton
 import fr.borne.launcher.ui.picto
 import fr.borne.launcher.ui.pressable
@@ -47,6 +49,7 @@ class HomePage(host: MainActivity) : Page(host) {
     private val speed = SpeedPlate(host)
     private val plaque = StreetPlaque(host)
     private val notice = GpsNotice(host)
+    private val outside: LinearLayout = host.row()
     private val guide = GuidePlate(host)
     private val music = MusicCard(host, wide = Scale.portrait) { host.go(PageId.MUSIC) }
     private val lower: LinearLayout = host.column()
@@ -61,12 +64,16 @@ class HomePage(host: MainActivity) : Page(host) {
         val card = FrameLayout(host).apply {
             roundCorners()
             contentDescription = "Carte"
-            setOnClickListener { host.go(PageId.MAP) }
+            setOnClickListener { host.openMap() }
         }
         card.put(map, MATCH, MATCH)
         map.overlays = listOf(speed, plaque)
         card.put(guide, MATCH, WRAP, Gravity.TOP, 10.u, 10.u, 10.u)
         card.put(notice.view, WRAP, WRAP, Gravity.TOP or Gravity.CENTER_HORIZONTAL, 14.u, 14.u, 14.u)
+        card.put(outside, WRAP, 72.u, Gravity.TOP or Gravity.RIGHT, top = 10.u, right = 10.u)
+        outside.background = floating().pressable()
+        outside.setPadding(14.u, 0, 20.u, 0)
+        outside.setOnClickListener { host.openMap() }
         card.put(speed, WRAP, WRAP, Gravity.BOTTOM or Gravity.LEFT, left = 12.u, bottom = 24.u)
         card.put(plaque, WRAP, WRAP, Gravity.BOTTOM or Gravity.RIGHT, left = 142.u, right = 12.u, bottom = 28.u)
 
@@ -135,7 +142,26 @@ class HomePage(host: MainActivity) : Page(host) {
         if (wasGuiding != (guiding != null)) {
             wasGuiding = guiding != null
             fillLower(guiding)
+            showOutside()
         }
+    }
+
+    /** Le plan de l'accueil n'est qu'un aperçu : la plaque dit quelle appli s'ouvre quand on le touche. */
+    private fun showOutside() {
+        val app = Gps.outside.takeIf { Nav.guiding == null }
+        outside.clear()
+        outside.show(app != null)
+        if (app != null) {
+            outside.contentDescription = "Ouvrir ${app.label}"
+            outside.put(ImageView(host).apply { setImageDrawable(app.icon) }, 46.u, 46.u, right = 12.u)
+            outside.put(host.text(app.label, 26, bold = true), WRAP, WRAP)
+            outside.measure(0, 0)
+        }
+        (notice.view.layoutParams as FrameLayout.LayoutParams).apply {
+            gravity = Gravity.TOP or if (app == null) Gravity.CENTER_HORIZONTAL else Gravity.LEFT
+            rightMargin = if (app == null) 14.u else outside.measuredWidth + 22.u
+        }
+        notice.view.requestLayout()
     }
 
     /** Sous la musique : le trajet en cours, ou les panneaux de destination. */
@@ -175,10 +201,7 @@ class HomePage(host: MainActivity) : Page(host) {
             return
         }
         val sign = SignView(host, name, icon, over = if (target == null) "Reprendre" else null)
-        sign.setOnClickListener {
-            Nav.preview(place)
-            host.go(PageId.MAP)
-        }
+        sign.setOnClickListener { host.guide(place) }
         sign.setOnLongClickListener {
             host.sheet(name) {
                 if (place.address.isNotEmpty()) note(place.address)
@@ -206,6 +229,7 @@ class HomePage(host: MainActivity) : Page(host) {
     }
 
     private val onApps: () -> Unit = {
+        showOutside()
         shortcuts.clear()
         val pinned = Apps.pinned()
         for (i in 0 until 4) {
