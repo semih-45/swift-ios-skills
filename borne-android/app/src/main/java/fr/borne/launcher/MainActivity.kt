@@ -165,6 +165,8 @@ class MainActivity : Activity() {
         stage.put(next.view, MATCH, MATCH)
         dock.select(if (id == PageId.SETTINGS || id == PageId.SETUP) PageId.APPS else id)
         if (visible) next.onShow()
+        // À l'ouverture, l'écran est complet dès la première image : un fondu montrerait du vide sur une tablette lente.
+        if (fresh) return
         next.view.alpha = 0f
         next.view.animate().alpha(1f).setDuration(140).start()
     }
