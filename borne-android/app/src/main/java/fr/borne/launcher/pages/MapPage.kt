@@ -113,7 +113,8 @@ class MapPage(host: MainActivity) : Page(host) {
         view.put(zoom, WRAP, WRAP, Gravity.TOP or Gravity.RIGHT, top = 12.u, right = 12.u)
         view.put(find, WRAP, BUTTON.u, Gravity.TOP or Gravity.LEFT, left = 12.u, top = 12.u)
         view.put(guide, if (Scale.portrait) MATCH else SIDE.u, WRAP, Gravity.TOP or Gravity.LEFT, 12.u, 12.u, if (Scale.portrait) 100.u else 0)
-        view.put(notice.view, WRAP, WRAP, Gravity.TOP or Gravity.CENTER_HORIZONTAL, 14.u, 14.u, 14.u)
+        // En portrait la largeur manque pour l'avis et le bouton « Où aller ? » côte à côte.
+        view.put(notice.view, WRAP, WRAP, Gravity.TOP or Gravity.CENTER_HORIZONTAL, 14.u, if (Scale.portrait) (BUTTON + 26).u else 14.u, 14.u)
 
         trip = host.row().apply {
             background = floating()
