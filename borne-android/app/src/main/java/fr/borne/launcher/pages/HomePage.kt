@@ -187,9 +187,11 @@ class HomePage(host: MainActivity) : Page(host) {
             return
         }
         val resume = Prefs.resume
+        // Un trajet coupé en rentrant mène déjà à la maison : la seconde place revient au travail.
+        val homeward = resume != null && Prefs.home?.near(resume) == true
         if (resume != null) sign(resume.name, R.drawable.ic_flag, resume, null)
-        sign("Maison", R.drawable.ic_house, Prefs.home, MapPage.Target.HOME)
-        if (resume == null) sign("Travail", R.drawable.ic_work, Prefs.work, MapPage.Target.WORK)
+        if (!homeward) sign("Maison", R.drawable.ic_house, Prefs.home, MapPage.Target.HOME)
+        if (resume == null || homeward) sign("Travail", R.drawable.ic_work, Prefs.work, MapPage.Target.WORK)
     }
 
     private fun sign(name: String, icon: Int, place: Place?, target: MapPage.Target?) {

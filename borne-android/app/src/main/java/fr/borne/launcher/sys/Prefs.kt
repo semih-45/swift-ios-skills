@@ -10,6 +10,9 @@ import org.json.JSONObject
 
 /** Une destination : ce que l'on affiche, et où c'est. */
 data class Place(val name: String, val address: String, val lat: Double, val lon: Double) {
+    /** Le même endroit, même si les deux adresses ont été trouvées à quelques mètres l'une de l'autre. */
+    fun near(other: Place) = Geo.distance(lat, lon, other.lat, other.lon) < 40
+
     fun toJson(): JSONObject = JSONObject().put("n", name).put("a", address).put("y", lat).put("x", lon)
 
     companion object {
@@ -70,7 +73,7 @@ object Prefs {
         set(v) = put { putString("recents", JSONArray(v.take(12).map { it.toJson() }).toString()) }
 
     fun remember(place: Place) {
-        recents = listOf(place) + recents.filterNot { Geo.distance(it.lat, it.lon, place.lat, place.lon) < 40 }
+        recents = listOf(place) + recents.filterNot { it.near(place) }
     }
 
     /** Appli de téléphone et raccourcis d'accueil, sous la forme « paquet/classe ». */

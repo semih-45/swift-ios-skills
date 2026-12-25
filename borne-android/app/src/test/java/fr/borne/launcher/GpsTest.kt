@@ -28,6 +28,7 @@ import fr.borne.launcher.sys.LocationHub
 import fr.borne.launcher.sys.Place
 import fr.borne.launcher.sys.Prefs
 import fr.borne.launcher.ui.MiniBorne
+import fr.borne.launcher.ui.PageId
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -112,6 +113,22 @@ class GpsTest {
         assertNull(sent())
         assertFalse(Nav.state is Nav.State.Idle)
         assertNull(mini())
+    }
+
+    /** Tablette coupée en rentrant : « Reprendre » mène déjà à la maison, le travail garde son panneau. */
+    @Test fun unTrajetCoupeNAffichePasDeuxFoisLeMemeLieu() {
+        Prefs.work = Place("Travail", "", 49.1829, -0.3707)
+        Prefs.resume = house
+        open()
+        assertNotNull(find("Reprendre : Maison"))
+        assertNull(find("Maison"))
+        assertNotNull(find("Travail"))
+
+        Prefs.resume = Prefs.work
+        host.go(PageId.HOME, true)
+        assertNotNull(find("Reprendre : Travail"))
+        assertNotNull(find("Maison"))
+        assertNull(find("Travail"))
     }
 
     @Test fun laCarteDeBorneResteUnChoix() {
