@@ -86,7 +86,7 @@
 
   /* Un exemple de chaque chose à voir, jouable d'un seul geste. */
   const TRIALS = [
-    ['house', 'Rentrer à la maison', 'Un seul geste sur le panneau. Waze prend la main\u00A0; ici, la carte de Borne peut continuer.', () => { app.go('HOME'); app.guide(Prefs.home || HOME); }],
+    ['house', 'Rentrer à la maison', 'Un seul geste sur le panneau. Waze prend la main\u00A0; ici, la carte de Borne peut continuer.', () => { Prefs.gps = 'waze'; savePrefs(); app.go('HOME'); app.guide(Prefs.home || HOME); }],
     ['recenter', 'Se laisser guider par Borne', 'La voiture part, les panneaux changent, la voix annonce les rues.', () => { Prefs.gps = 'borne'; savePrefs(); Nav.stop(); Nav.preview(Prefs.home || HOME); app.go('MAP'); Nav.start(); }],
     ['search', 'Chercher une adresse', 'Une rue, une gare, un musée du centre de Paris.', () => { Nav.stop(); app.openSearch('go'); }],
     ['music', 'Écouter la musique', 'Des morceaux joués par la page. Dans la voiture, ceux de la clé USB.', () => { app.go('MUSIC'); if (!Music.playing) Music.toggle(); }],
@@ -117,7 +117,12 @@
     });
     // Comme sur une tablette : pas de menu du navigateur, sauf pour coller une adresse.
     $('verre').addEventListener('contextmenu', e => { if (!e.target.closest('input')) e.preventDefault(); });
-    Speaker.onSay.listen(text => setText($('parole'), text ? `La voix dit\u00A0: «\u00A0${text}\u00A0»` : HINT));
+    let said = 0;
+    Speaker.onSay.listen(text => {
+      clearTimeout(said);
+      setText($('parole'), text ? `La voix dit\u00A0: «\u00A0${text}\u00A0»` : HINT);
+      if (text && Nav.state.step === 'IDLE') said = setTimeout(() => setText($('parole'), HINT), 7000); // un essai de voix, sans trajet
+    });
     app.onStyle.listen(paint);
   }
 

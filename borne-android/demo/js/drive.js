@@ -111,6 +111,7 @@ const Nav = {
   init() { Drive.onFix.listen(fix => this.update(fix)); },
 
   preview(to) {
+    Speaker.hush(); // la phrase du trajet d'avant ne vaut plus
     Drive.hold('arrived', false);
     Drive.hold('panel', true); // on choisit sa route à l'arrêt
     const route = Drive.routeTo(to);
