@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Borne, la démo</title>
+<meta name="claude:search" content="Démonstration à toucher de Borne, un écran de conduite pour tablette de voiture Android. Une tablette dessinée à l'écran répond au doigt : carte du centre de Paris où une voiture roule seule, guidage et voix, musique, applis, réglages, jour et nuit. Elle montre aussi le moment où Waze prend la main. Proche d'un simulateur d'autoradio ou d'écran de voiture.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<section id="scene">
+  <header>
+    <h1>Borne, la démo</h1>
+    <p>L'écran de votre tablette, à toucher ici.</p>
+  </header>
+  <button type="button" id="reduire">Réduire</button>
+  <div id="tablette">
+    <div id="verre" role="group" aria-label="Écran de la tablette"><div class="attente"><p>Chargement de la carte…</p></div></div>
+  </div>
+  <p id="parole" aria-live="polite">Un instant, la carte arrive.</p>
+  <div id="outils" role="group" aria-label="Commandes de la démo">
+    <button type="button" id="rouler"><svg></svg><span>S'arrêter</span></button>
+    <button type="button" id="nuit"><svg></svg><span>Nuit</span></button>
+    <button type="button" id="tourner"><svg></svg><span>Portrait</span></button>
+    <button type="button" id="plein"><svg viewBox="0 0 48 48" class="ic" fill="currentColor" aria-hidden="true"><path d="M6,6 H19 V11 H11 V19 H6 Z M29,6 H42 V19 H37 V11 H29 Z M6,29 H11 V37 H19 V42 H6 Z M37,29 H42 V42 H29 V37 H37 Z"/></svg><span>Plein écran</span></button>
+    <button type="button" id="vite" aria-pressed="false"><svg></svg><span>Avance rapide</span></button>
+    <button type="button" id="neuf"><svg viewBox="0 0 48 48" class="ic" fill="currentColor" aria-hidden="true"><path d="M38.6,29.5 A15.5,15.5 0 1,1 37.5,16.2" fill="none" stroke="currentColor" stroke-width="5"/><path d="M42.5,6 V20.5 H28 Z"/></svg><span>Recommencer</span></button>
+  </div>
+</section>
+
+<section class="suite">
+  <h2>À essayer</h2>
+  <div id="essais"></div>
+</section>
+
+<section class="suite">
+  <h2>Ce que la démo ne montre pas</h2>
+  <ul>
+    <li><b>Waze et vos applis</b> Une page ne peut pas les lancer. L'écran dit seulement à quel moment elles s'ouvrent.</li>
+    <li><b>Le reste du monde</b> La carte et les adresses s'arrêtent au centre de Paris. Sur la tablette, elles vont partout.</li>
+    <li><b>Votre voiture</b> Trajet, adresses, morceaux et applis sont des exemples.</li>
+    <li><b>L'installation</b> Borne s'installe depuis une clé USB sur une tablette Android, pas sur l'écran d'origine d'une voiture.</li>
+  </ul>
+</section>
+
+<footer>
+  <p>Carte : <a href="https://openfreemap.org">OpenFreeMap</a>, © <a href="https://openmaptiles.org">OpenMapTiles</a>, données © <a href="https://www.openstreetmap.org/copyright">contributeurs OpenStreetMap</a>, licence ODbL. Police B612 : Airbus, licence SIL OFL 1.1.</p>
+  <p>Borne est un projet personnel, sans lien avec Waze ni avec un constructeur.</p>
+</footer>
+
+<script src="js/icons.js"></script>
+<script src="js/base.js"></script>
+<script src="js/map.js"></script>
+<script src="js/streets.js"></script>
+<script src="js/drive.js"></script>
+<script src="js/sound.js"></script>
+<script src="js/ui.js"></script>
+<script src="js/pages.js"></script>
+<script src="js/app.js"></script>
+<script src="js/main.js"></script>
+</body>
+</html>

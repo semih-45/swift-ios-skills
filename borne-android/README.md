@@ -18,6 +18,16 @@ La petite borne reste posée par-dessus : sa calotte ramène à Borne, sa pierre
 
 Un appui long sur Carte change d'appli de guidage ou revient à la carte de Borne. Sans Waze, Borne guide elle-même, voix comprise.
 
+## Démo
+
+`demo/` reproduit l'appli dans une page web, pour la montrer ou l'essayer sans tablette : mêmes écrans, vraie carte du centre de Paris, voiture qui roule toute seule. Waze et les autres applis ne s'y lancent pas ; la page dit à quel moment elles prennent l'écran. Trajet, adresses, morceaux et applis sont des exemples.
+
+```sh
+python3 -m http.server 8000 -d demo   # puis http://localhost:8000
+```
+
+HTML, CSS et JavaScript simples, sans dépendance ni étape de construction. Les données de `demo/carte/` viennent d'OpenFreeMap (© OpenMapTiles, © contributeurs OpenStreetMap, ODbL), réduites à ce que Borne dessine.
+
 ## Construire l'APK
 
 Il faut le JDK 17 ou plus récent et le SDK Android 36 (`sdk.dir` dans `local.properties`).
