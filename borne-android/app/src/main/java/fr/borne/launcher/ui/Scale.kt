@@ -14,11 +14,15 @@ object Scale {
         private set
     var portrait = false
         private set
+    /** Tablette debout et étroite, 16:10 ou plus allongée : la barre du trajet y prend toute la largeur. */
+    var narrow = false
+        private set
 
     fun update(width: Int, height: Int) {
         portrait = height > width
         k = if (portrait) min(width / 600f, height / 1000f) else min(height / 600f, width / 960f)
         if (k <= 0f) k = 1f
+        narrow = portrait && width / k < 700f
     }
 }
 

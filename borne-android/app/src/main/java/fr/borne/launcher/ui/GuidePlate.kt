@@ -94,7 +94,7 @@ class GuidePlate(context: Context) : LinearLayout(context) {
 
 /** Arrivée, distance et temps restants, sur une ligne. */
 @SuppressLint("ViewConstructor")
-class EtaStrip(context: Context) : LinearLayout(context) {
+class EtaStrip(context: Context, gap: Int = 26) : LinearLayout(context) {
     private val arrival = context.text("", 32, bold = true)
     private val distance = context.text("", 26, bold = true)
     private val time = context.text("", 26, bold = true)
@@ -104,8 +104,8 @@ class EtaStrip(context: Context) : LinearLayout(context) {
         gravity = Gravity.BOTTOM
         fun cell(value: android.widget.TextView, label: String) =
             context.column().put(value, WRAP, WRAP).put(context.text(label, 18, color = Theme.inkSoft), WRAP, WRAP, top = 3.u)
-        put(cell(arrival, "arrivée"), WRAP, WRAP, right = 26.u)
-        put(cell(time, "restant"), WRAP, WRAP, right = 26.u)
+        put(cell(arrival, "arrivée"), WRAP, WRAP, right = gap.u)
+        put(cell(time, "restant"), WRAP, WRAP, right = gap.u)
         put(cell(distance, "à parcourir"), WRAP, WRAP)
     }
 

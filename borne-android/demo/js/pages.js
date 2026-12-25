@@ -197,13 +197,13 @@ class MapPage extends Page {
   /* La carte se cadre dans ce que les panneaux laissent libre. */
   cover() {
     const { app, panel } = this, asking = !panel.hidden, guiding = !this.guide.view.hidden, bar = !this.trip.hidden;
-    const side = !app.portrait && (asking || guiding), low = app.narrow && bar ? BAR + 116 : 0;
+    const side = !app.portrait && (asking || guiding), low = app.narrow;
     show(this.find, !asking && !guiding);
     show(this.spot, !asking);
     show(this.speed.view, !asking || !app.portrait);
     app.map.setCover(side ? SIDE + 20 : 0, !app.portrait ? 0 : asking ? Math.max(panel.offsetTop + panel.offsetHeight, 300) : guiding ? 160 : 0, side ? 92 : 0, bar ? BAR + 24 : 0);
     // La plaque de rue reste sous la voiture, au milieu de ce qui est dégagé.
-    this.spot.classList.toggle('low', !!low);
+    this.spot.classList.toggle('low', low);
     Object.assign(this.spot.style, { left: `${side ? SIDE + 20 : low ? 12 : 150}px`, right: `${side ? 92 : low ? 12 : 150}px`, bottom: `${bar ? BAR + 36 : 28}px` });
     show(this.recenter, !app.map.following && !asking);
   }
@@ -482,7 +482,7 @@ class SettingsPage extends Page {
         settingLine('Appli de téléphone', appOf(Prefs.phoneApp)?.name || 'Pas encore choisie', choose(() => app.choosePhone(() => app.go('SETTINGS', true)))),
         el('div', { cls: 'setting' }, el('span', { cls: 'words' }, el('b', {}, 'Carte enregistrée'), store), wordButton('Vider', 'well', () => setText(store, '0 Mo'), null, 22))),
       section('À propos', el('p', { cls: 'about soft' }, [
-        'Borne 1.1. Application personnelle, indépendante de tout constructeur.',
+        'Borne 1.1.1. Application personnelle, indépendante de tout constructeur.',
         'Carte\u00A0: OpenFreeMap, © OpenMapTiles, données © contributeurs OpenStreetMap (ODbL).',
         'Adresses\u00A0: Base Adresse Nationale, Nominatim. Itinéraires\u00A0: OSRM, Valhalla, FOSSGIS.',
         'Police B612\u00A0: Airbus, licence SIL OFL 1.1.',

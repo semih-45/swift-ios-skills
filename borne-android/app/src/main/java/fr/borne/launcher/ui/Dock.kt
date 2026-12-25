@@ -65,7 +65,8 @@ class Dock(
 
     private fun item(icon: Int, label: String, id: PageId): ImageView = context.picto(icon, Theme.stoneInk).apply {
         contentDescription = label
-        setPadding(24.u, 0, 24.u, 0)
+        val side = if (Scale.narrow) 11 else 24
+        setPadding(side.u, 0, side.u, 0)
         setOnClickListener { onSelect(id) }
         items[id] = this
     }

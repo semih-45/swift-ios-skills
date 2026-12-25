@@ -14,6 +14,7 @@ import fr.borne.launcher.sys.Apps
 import fr.borne.launcher.ui.MATCH
 import fr.borne.launcher.ui.PageId
 import fr.borne.launcher.ui.Plate
+import fr.borne.launcher.ui.Scale
 import fr.borne.launcher.ui.Theme
 import fr.borne.launcher.ui.WRAP
 import fr.borne.launcher.ui.button
@@ -28,7 +29,7 @@ import fr.borne.launcher.ui.u
 /** Toutes les applis de la tablette, en grand. */
 class AppsPage(host: MainActivity) : Page(host) {
     private val grid = GridView(host)
-    private val hint = host.text("", 20, color = Theme.ink)
+    private val hint = host.text("", if (Scale.narrow) 18 else 20, color = Theme.ink, lines = if (Scale.narrow) 2 else 1)
     private val adapter = Cells()
     private var picking = false
 

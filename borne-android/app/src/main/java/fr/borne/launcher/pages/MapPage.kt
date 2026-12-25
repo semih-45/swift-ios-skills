@@ -40,6 +40,7 @@ import fr.borne.launcher.ui.EtaStrip
 import fr.borne.launcher.ui.GuidePlate
 import fr.borne.launcher.ui.MATCH
 import fr.borne.launcher.ui.PageId
+import fr.borne.launcher.ui.PlaqueSpot
 import fr.borne.launcher.ui.Plate
 import fr.borne.launcher.ui.Scale
 import fr.borne.launcher.ui.SpeedPlate
@@ -75,10 +76,10 @@ class MapPage(host: MainActivity) : Page(host) {
     private val map = MapView(host, interactive = true)
     private val speed = SpeedPlate(host)
     private val plaque = StreetPlaque(host)
-    private val plaqueSpot: LinearLayout = host.row()
+    private val plaqueSpot = PlaqueSpot(plaque)
     private val notice = GpsNotice(host)
     private val guide = GuidePlate(host)
-    private val eta = EtaStrip(host)
+    private val eta = EtaStrip(host, if (Scale.narrow) 18 else 26)
     private val voice = host.iconButton(R.drawable.ic_volume, "Voix", fill = Theme.well) { toggleVoice() }
     private val find = host.button("Où aller ?", Theme.plate, Theme.ink, R.drawable.ic_search, 26) { openSearch(Target.GO) }
     private val recenter = host.iconButton(R.drawable.ic_recenter, "Recentrer", Theme.ink, Theme.plate) { map.follow() }
@@ -121,10 +122,9 @@ class MapPage(host: MainActivity) : Page(host) {
         trip.put(eta, 0, WRAP, 1f)
         trip.put(voice, BUTTON.u, BUTTON.u, right = 10.u)
         trip.put(host.iconButton(R.drawable.ic_close, "Arrêter le guidage", Theme.red, Theme.ON_SIGN) { Nav.stop() }, BUTTON.u, BUTTON.u)
-        view.put(trip, MATCH, BAR.u, Gravity.BOTTOM, 150.u, 0, 12.u, 24.u)
+        view.put(trip, MATCH, BAR.u, Gravity.BOTTOM, if (Scale.narrow) 12.u else 150.u, 0, 12.u, 24.u)
         view.put(speed, WRAP, BAR.u, Gravity.BOTTOM or Gravity.LEFT, left = 12.u, bottom = 24.u)
-        plaqueSpot.gravity = Gravity.CENTER
-        view.put(plaqueSpot.put(plaque, WRAP, WRAP), MATCH, WRAP, Gravity.BOTTOM)
+        view.put(plaqueSpot, MATCH, WRAP, Gravity.BOTTOM)
         map.overlays = listOf(zoom, find, speed, plaque)
 
         panel.background = floating()
@@ -311,12 +311,18 @@ class MapPage(host: MainActivity) : Page(host) {
             if (side) 92.u else 0,
             if (trip.visibility == View.VISIBLE) (BAR + 24).u else 0,
         )
+        // Sur un écran étroit la vitesse passe au-dessus de la barre du trajet, à qui il faut toute la largeur.
+        val guiding = trip.visibility == View.VISIBLE
+        speed.layoutParams = (speed.layoutParams as FrameLayout.LayoutParams).apply {
+            bottomMargin = (if (Scale.narrow && guiding) BAR + 36 else 24).u
+        }
         // La plaque de rue reste sous la voiture, au milieu de ce qui est dégagé.
-        val spot = plaqueSpot.layoutParams as FrameLayout.LayoutParams
-        spot.leftMargin = (if (side) SIDE + 20 else 150).u
-        spot.rightMargin = (if (side) 92 else 150).u
-        spot.bottomMargin = (if (trip.visibility == View.VISIBLE) BAR + 36 else 28).u
-        plaqueSpot.layoutParams = spot
+        plaqueSpot.taken = if (Scale.narrow) 138.u else 0
+        plaqueSpot.layoutParams = (plaqueSpot.layoutParams as FrameLayout.LayoutParams).apply {
+            leftMargin = (if (side) SIDE + 20 else if (Scale.narrow) 12 else 150).u
+            rightMargin = (if (side) 92 else if (Scale.narrow) 12 else 150).u
+            bottomMargin = (if (guiding) BAR + 36 else 28).u
+        }
         recenter.show(!map.following && !asking)
     }
 

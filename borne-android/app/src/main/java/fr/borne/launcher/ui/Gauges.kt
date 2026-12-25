@@ -10,6 +10,7 @@ import android.text.TextUtils
 import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
+import android.widget.FrameLayout
 import android.widget.LinearLayout
 import fr.borne.launcher.map.RoadName
 import fr.borne.launcher.map.Shield
@@ -111,6 +112,31 @@ class StreetPlaque(context: Context) : View(context) {
         ink.color = 0xFFFFFFFF.toInt()
         val shown = TextUtils.ellipsize(name, ink, box.width() - 24.uf, TextUtils.TruncateAt.END).toString()
         canvas.drawText(shown, box.left + 14.uf, h / 2 + 8.uf, ink)
+    }
+}
+
+/** Centre la plaque de rue sous la voiture ; un nom trop long s'écarte de ce qui occupe la gauche. */
+@SuppressLint("ViewConstructor")
+class PlaqueSpot(private val plaque: StreetPlaque) : FrameLayout(plaque.context) {
+    /** Largeur prise à gauche, par la vitesse. */
+    var taken = 0
+        set(value) {
+            if (value == field) return
+            field = value
+            requestLayout()
+        }
+
+    init { addView(plaque, WRAP, WRAP) }
+
+    override fun onMeasure(w: Int, h: Int) {
+        val room = maxOf(0, MeasureSpec.getSize(w) - taken)
+        plaque.measure(MeasureSpec.makeMeasureSpec(room, MeasureSpec.AT_MOST), MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED))
+        setMeasuredDimension(MeasureSpec.getSize(w), plaque.measuredHeight)
+    }
+
+    override fun onLayout(changed: Boolean, l: Int, t: Int, r: Int, b: Int) {
+        val left = maxOf(taken, (r - l - plaque.measuredWidth) / 2)
+        plaque.layout(left, 0, left + plaque.measuredWidth, plaque.measuredHeight)
     }
 }
 

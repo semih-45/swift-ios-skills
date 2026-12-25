@@ -90,6 +90,7 @@ class ScreensTest {
     @Test fun large1920x720() = tour(1920, 720, ThemeMode.NIGHT)
     @Test fun hd1280x720() = tour(1280, 720, ThemeMode.DAY)
     @Test fun portrait768x1024() = tour(768, 1024, ThemeMode.DAY)
+    @Test fun portrait600x1024() = tour(600, 1024, ThemeMode.DAY)
 
     private fun tour(w: Int, h: Int, mode: ThemeMode) {
         Prefs.themeMode = mode

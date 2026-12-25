@@ -94,6 +94,7 @@ class PokeTest {
     @Test fun portrait() = poke(768, 1024, 3)
     @Test fun paysageAvecWaze() = poke(1024, 600, 4, Fixtures.waze)
     @Test fun portraitAvecWaze() = poke(768, 1024, 5, Fixtures.waze)
+    @Test fun portraitEtroit() = poke(600, 1024, 6)
 
     private fun poke(w: Int, h: Int, seed: Int, vararg guides: AppEntry) {
         Fixtures.apps(*guides)
